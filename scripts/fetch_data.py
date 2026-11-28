@@ -15,55 +15,10 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from typing import Literal
 
-import yaml
-from pydantic import BaseModel, Field
+from mini_copilot.config import DEFAULT_CONFIG, REPO_ROOT, DataConfig, Project, Settings, load_settings
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
-DEFAULT_CONFIG = REPO_ROOT / "config" / "settings.yaml"
 LICENSE_NAMES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "LICENCE", "license.txt")
-
-
-class Project(BaseModel):
-    repo: str = Field(pattern=r"^[\w.-]+/[\w.-]+$")
-    commit: str = Field(pattern=r"^[0-9a-f]{40}$")
-    paths: list[str] = Field(min_length=1)
-
-    @property
-    def name(self) -> str:
-        return self.repo.replace("/", "__")
-
-
-class DataConfig(BaseModel):
-    test_share: float = Field(gt=0, lt=1)
-    seed: int
-    split_rule: Literal["closest_line_share"]
-    extensions: list[str]
-    exclude_dirs: list[str]
-    projects: list[Project] = Field(min_length=2)
-
-
-class PathsConfig(BaseModel):
-    raw_dir: Path
-    train_dir: Path
-    test_dir: Path
-    sources_csv: Path
-    manifest_csv: Path
-
-
-class Settings(BaseModel):
-    paths: PathsConfig
-    data: DataConfig
-
-
-def load_settings(config_path: Path) -> Settings:
-    settings = Settings.model_validate(yaml.safe_load(config_path.read_text()))
-    for field in PathsConfig.model_fields:
-        value: Path = getattr(settings.paths, field)
-        if not value.is_absolute():
-            setattr(settings.paths, field, REPO_ROOT / value)
-    return settings
 
 
 def is_cpp(path: Path, extensions: set[str]) -> bool:

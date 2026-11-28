@@ -1,6 +1,7 @@
 # Python Artifacts
 .venv
 __pycache__/
+*.egg-info/
 
 # Data (third-party code is fetched, never committed)
 data/raw/*

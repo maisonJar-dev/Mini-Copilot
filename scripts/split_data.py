@@ -19,7 +19,8 @@ import shutil
 from itertools import combinations
 from pathlib import Path
 
-from fetch_data import DEFAULT_CONFIG, REPO_ROOT, Settings, count_lines, load_settings, write_csv
+from fetch_data import count_lines, write_csv
+from mini_copilot.config import DEFAULT_CONFIG, REPO_ROOT, Settings, load_settings
 
 MAX_EXHAUSTIVE_PROJECTS = 20
 

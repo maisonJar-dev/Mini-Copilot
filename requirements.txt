@@ -1,3 +1,7 @@
+# Exact versions this project is tested with. Installs the package itself too.
 pydantic==2.14.4
 PyYAML==6.0.4
 tree-sitter==0.26.1
+tree-sitter-cpp==0.23.4
+pytest==9.2.0
+-e .
