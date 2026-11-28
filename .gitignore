@@ -10,3 +10,6 @@ data/test/*
 !data/test/.gitkeep
 data/train/*
 !data/train/.gitkeep
+
+# Tool visualizer outputs
+analysis/figures/*.html
