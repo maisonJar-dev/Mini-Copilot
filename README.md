@@ -74,5 +74,27 @@ flowchart LR
     class OUT out
 ```
 
+# Running
+`OS:` Ubuntu 22.04.5
+
+## Getting the Data
+Run from the repo root:
+```
+python3 -m venv .venv # First time use
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+Download the 10 projects into data/raw/, write data/soruces.csv
+```
+python scripts/fetch_data.py
+```
+
+Fill data/train + data/test/ , writes data/split_manifest.csv
+```
+python scripts/split_data.py
+```
+
+
 ### [Resources](docs/sources.md)
 - [Abstract vs. Concrete Syntax Trees, Eli Bendersky](https://eli.thegreenplace.net/2009/02/16/abstract-vs-concrete-syntax-trees)

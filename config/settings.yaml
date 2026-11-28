@@ -5,24 +5,27 @@ paths:
   figures_dir: analysis/figures
   results_dir: analysis/results
   procedure_dir: analysis/procedural
+  sources_csv: data/sources.csv              # committed: what was fetched (fetch_data.py)
+  manifest_csv: data/split_manifest.csv      # committed: which project went where (split_data.py)
 
 data:
   test_share: 0.30  # target share of lines in test; split_data.py reports the actual value
-  seed: 42          # randomized reproducibility               
+  seed: 42          # tie-break order for equally good splits
+  split_rule: closest_line_share  # test = project subset whose line share is closest to test_share
   extensions: [.cpp, .cc, .cxx, .h, .hpp, .hh, .hxx, .inl]
   exclude_dirs: [test, tests, example, examples, benchmark, benchmarks, docs,
                  third_party, 3rd-party, vendor, bundled, extlibs, single_include]
-  projects:         # split is for manual setting
-    - {repo: leethomason/tinyxml2,            commit: 8224e427b655b83dae5e2298f1e6919523a78737, split: train, paths: [tinyxml2.cpp, tinyxml2.h]}
-    - {repo: zeux/pugixml,                    commit: b6fecd916b5907edcb830b4f392f230e16d07fe1, split: test,  paths: [src]}
-    - {repo: dropbox/json11,                  commit: 2df9473fb3605980db55ecddf34392a2e832ad35, split: test,  paths: [json11.cpp, json11.hpp]}
-    - {repo: kazuho/picojson,                 commit: 111c9be5188f7350c2eac9ddaedd8cca3d7bf394, split: train, paths: [picojson.h]}
-    - {repo: lvandeve/lodepng,                commit: 7b2893e35891c0c85bee5595caafaf3c2044b409, split: train, paths: [lodepng.cpp, lodepng.h]}
-    - {repo: jarro2783/cxxopts,               commit: f81e75772c5819be02326665728536c0d96fcd70, split: test,  paths: [include]}
-    - {repo: p-ranav/argparse,                commit: 7d093f8e1201db2dded2eee94de77665698ee9dc, split: train, paths: [include]}
-    - {repo: Taywee/args,                     commit: 35414206ed9b8aa838a4a0b4c9194604c564d5ac, split: train, paths: [args.hxx]}
-    - {repo: bshoshany/thread-pool,           commit: bd4533f1f70c2b975cbd5769a60d8eaaea1d2233, split: train, paths: [include]}
-    - {repo: OneLoneCoder/olcPixelGameEngine, commit: 257469ce0ed7342034f865c7eec6cea0c87aea75, split: train, paths: [olcPixelGameEngine.h, extensions, utilities]}
+  projects:         # split is decided by split_rule, never by hand
+    - {repo: leethomason/tinyxml2,            commit: 8224e427b655b83dae5e2298f1e6919523a78737, paths: [tinyxml2.cpp, tinyxml2.h]}
+    - {repo: zeux/pugixml,                    commit: b6fecd916b5907edcb830b4f392f230e16d07fe1, paths: [src]}
+    - {repo: dropbox/json11,                  commit: 2df9473fb3605980db55ecddf34392a2e832ad35, paths: [json11.cpp, json11.hpp]}
+    - {repo: kazuho/picojson,                 commit: 111c9be5188f7350c2eac9ddaedd8cca3d7bf394, paths: [picojson.h]}
+    - {repo: lvandeve/lodepng,                commit: 7b2893e35891c0c85bee5595caafaf3c2044b409, paths: [lodepng.cpp, lodepng.h]}
+    - {repo: jarro2783/cxxopts,               commit: f81e75772c5819be02326665728536c0d96fcd70, paths: [include]}
+    - {repo: p-ranav/argparse,                commit: 7d093f8e1201db2dded2eee94de77665698ee9dc, paths: [include]}
+    - {repo: Taywee/args,                     commit: 35414206ed9b8aa838a4a0b4c9194604c564d5ac, paths: [args.hxx]}
+    - {repo: bshoshany/thread-pool,           commit: bd4533f1f70c2b975cbd5769a60d8eaaea1d2233, paths: [include]}
+    - {repo: OneLoneCoder/olcPixelGameEngine, commit: 257469ce0ed7342034f865c7eec6cea0c87aea75, paths: [olcPixelGameEngine.h, extensions, utilities]}
 
 # models:
 # evaluate: 
