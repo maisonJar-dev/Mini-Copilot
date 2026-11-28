@@ -74,14 +74,14 @@ flowchart LR
     class OUT out
 ```
 
-# Running
+# Running (from a fresh clone)
 `OS:` Ubuntu 22.04.5
 
 ## Getting the Data
 Run from the repo root:
 ```
-python3 -m venv .venv # First time use
-source .venv/bin/activate
+cd Mini-Copilot
+python3 .venv/bin/activate
 pip install -r requirements.txt
 ```
 
@@ -95,6 +95,12 @@ Fill data/train + data/test/ , writes data/split_manifest.csv
 python scripts/split_data.py
 ```
 
+## Tools
+Look at a CST (after `fetch_data` and `split_data` have ran)
+```
+python tools/cst_tree.py
+xdg-open analysis/figures/cst_olcPGEX_Graphics2D.html
+```
 
 ### [Resources](docs/sources.md)
 - [Abstract vs. Concrete Syntax Trees, Eli Bendersky](https://eli.thegreenplace.net/2009/02/16/abstract-vs-concrete-syntax-trees)
