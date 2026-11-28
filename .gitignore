@@ -2,7 +2,9 @@
 .venv
 
 # Data 
-data/raw/test/*
-!data/raw/test/.gitkeep
-data/raw/train/*
-!data/raw/train/.gitkeep
+data/raw/*
+!data/raw/*
+data/test/*
+!data/test/*
+data/train/*
+!data/train/*
