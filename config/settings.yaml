@@ -27,5 +27,20 @@ data:
     - {repo: bshoshany/thread-pool,           commit: bd4533f1f70c2b975cbd5769a60d8eaaea1d2233, paths: [include]}
     - {repo: OneLoneCoder/olcPixelGameEngine, commit: 257469ce0ed7342034f865c7eec6cea0c87aea75, paths: [olcPixelGameEngine.h, extensions, utilities]}
 
+parsing:
+  # Macros tree-sitter cannot parse (it never runs the preprocessor). Their uses,
+  # plus any (...) after them, are blanked with spaces before parsing.
+  # Kept only if blanking lowers the SHARE of tokens inside ERROR (a raw count
+  # is misleading: blanking deletes tokens, so any macro "reduces" errors).
+  macro_stubs:
+    - PUGI_IMPL_FN          # pugixml: 92.7% -> 0.1% of tokens in ERROR
+    - PUGIXML_CLASS
+    - PUGIXML_INLINE_VAR
+    - PUGI_IMPL_NS_BEGIN    # expands to "namespace pugi { namespace impl {"; blank with its _END pair
+    - PUGI_IMPL_NS_END
+    - CXXOPTS_NODISCARD     # cxxopts: 0.8% -> 0.3%
+    - CXXOPTS_LINKONCE
+    - TINYXML2_LIB          # tinyxml2: 1.0% -> 0.0%
+
 # models:
 # evaluate: 
