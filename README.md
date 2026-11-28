@@ -74,5 +74,5 @@ flowchart LR
     class OUT out
 ```
 
-### Resources 
+### [Resources](docs/sources.md)
 - [Abstract vs. Concrete Syntax Trees, Eli Bendersky](https://eli.thegreenplace.net/2009/02/16/abstract-vs-concrete-syntax-trees)
