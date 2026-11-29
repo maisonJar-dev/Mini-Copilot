@@ -81,8 +81,16 @@ def main() -> None:
         dest = (paths.test_dir if split == "test" else paths.train_dir) / project.name
         shutil.copytree(paths.raw_dir / project.name, dest)
         files, lines = stats[project.name]
-        rows.append({"project": project.name, "repo": project.repo, "commit": project.commit,
-                     "split": split, "files": files, "lines": lines})
+        rows.append(
+            {
+                "project": project.name,
+                "repo": project.repo,
+                "commit": project.commit,
+                "split": split,
+                "files": files,
+                "lines": lines,
+            }
+        )
 
     write_csv(paths.manifest_csv, rows)
 

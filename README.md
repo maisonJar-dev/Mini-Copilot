@@ -81,11 +81,12 @@ flowchart LR
 Run from the repo root:
 ```
 cd Mini-Copilot
-python3 .venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Download the 10 projects into data/raw/, write data/soruces.csv
+Download the 10 projects into data/raw/, write data/sources.csv
 ```
 python scripts/fetch_data.py
 ```
@@ -96,11 +97,22 @@ python scripts/split_data.py
 ```
 
 ## Tools
-Look at a CST (after `fetch_data` and `split_data` have ran)
+Interactive HTML views, written to `analysis/figures/` (run after `fetch_data` and `split_data`).
+Each defaults to the first training file; pass `--file path/to/file.cpp` for another.
 ```
-python tools/cst_tree.py
+python tools/cst_tree.py                  # every CST node; ERROR red, MISSING orange
+python tools/ast_tree.py                  # named nodes + fields; hover a token for its slot
+python tools/ngram_tree.py --model word   # word trie: counts and Kneser-Ney probabilities
+python tools/ngram_tree.py --model letter # spelling tree from token start
 xdg-open analysis/figures/cst_olcPGEX_Graphics2D.html
 ```
+
+## Development
+```
+ruff check . && ruff format --check .
+pytest
+```
+CI runs both on every push and pull request (`.github/workflows/ci.yml`).
 
 ### [Resources](docs/sources.md)
 - [Abstract vs. Concrete Syntax Trees, Eli Bendersky](https://eli.thegreenplace.net/2009/02/16/abstract-vs-concrete-syntax-trees)
