@@ -1,5 +1,5 @@
 from mini_copilot.parsing.cst import Frame, ast_context, parse, parse_prefix, tokens
-from mini_copilot.parsing.repair import CheckpointScanner
+from mini_copilot.parsing.cst.repair import CheckpointScanner
 
 
 def texts(source: str, **kwargs: bool) -> list[str]:
@@ -8,12 +8,24 @@ def texts(source: str, **kwargs: bool) -> list[str]:
 
 def test_tokens_keep_punctuation_in_order() -> None:
     assert texts("int f(int a) { return a + 1; }") == [
-        "int", "f", "(", "int", "a", ")", "{", "return", "a", "+", "1", ";", "}",
+        "int",
+        "f",
+        "(",
+        "int",
+        "a",
+        ")",
+        "{",
+        "return",
+        "a",
+        "+",
+        "1",
+        ";",
+        "}",
     ]
 
 
 def test_token_offsets_slice_back_to_text() -> None:
-    source = "auto s = \"hé\";  // ü\nint x;"
+    source = 'auto s = "hé";  // ü\nint x;'
     raw = source.encode()
     for tok in tokens(parse(source), comments=True):
         assert raw[tok.start_byte : tok.end_byte].decode() == tok.text

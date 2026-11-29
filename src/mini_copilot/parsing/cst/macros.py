@@ -6,7 +6,7 @@ import re
 from collections.abc import Iterable
 from functools import cache
 
-from mini_copilot.parsing.lexing import code_mask, to_bytes
+from mini_copilot.parsing.cst.lexing import code_mask, to_bytes
 
 
 @cache

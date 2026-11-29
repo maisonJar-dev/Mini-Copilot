@@ -1,4 +1,4 @@
-from mini_copilot.parsing.macros import blank_macros
+from mini_copilot.parsing.cst.macros import blank_macros
 
 
 def test_blank_macros_keeps_length_and_newlines() -> None:

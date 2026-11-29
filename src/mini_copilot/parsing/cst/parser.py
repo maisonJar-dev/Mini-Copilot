@@ -19,8 +19,9 @@ from functools import cache
 import tree_sitter_cpp
 from tree_sitter import Language, Node, Parser, Tree
 
-from mini_copilot.parsing.macros import blank_macros
-from mini_copilot.parsing.repair import ClosingScanner, FreshScanner
+from mini_copilot.parsing.cst.lexing import to_bytes
+from mini_copilot.parsing.cst.macros import blank_macros
+from mini_copilot.parsing.cst.repair import ClosingScanner, FreshScanner
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,22 +59,35 @@ def _parser() -> Parser:
     return Parser(Language(tree_sitter_cpp.language()))
 
 
-def parse(source: str | bytes, macros: Iterable[str] = ()) -> Tree:
-    """Parse a whole file. Listed macros are blanked first (see blank_macros)."""
-    return _parser().parse(blank_macros(source, macros))
-
-
-def parse_prefix(
-    prefix: str | bytes, macros: Iterable[str] = (), scanner: ClosingScanner | None = None
+def parse(
+    source: str | bytes,
+    macros: Iterable[str] = (),
+    *,
+    repair: bool = False,
+    scanner: ClosingScanner | None = None,
 ) -> Tree:
-    """Parse code cut off at the cursor, closing what is open after the cursor.
+    """Parse C++ source. Both clean-up steps are optional and off by default.
+
+    macros: names to blank before parsing (see blank_macros); empty skips the step.
+    repair: treat the source as a prefix cut at the cursor and close what is
+    still open after it (see repair.py). `scanner` is used only when repair is on.
+    """
+    raw = to_bytes(source)
+    if macros:
+        raw = blank_macros(raw, macros)
+    if repair:
+        raw += (scanner or FreshScanner()).suffix(raw)
+    return _parser().parse(raw)
+
+
+def parse_prefix(prefix: str | bytes, macros: Iterable[str] = (), scanner: ClosingScanner | None = None) -> Tree:
+    """parse(..., repair=True): code cut off at the cursor, closed after it.
 
     Use len(prefix in bytes) as the cursor for ast_context. The added text sits
     entirely after the cursor, so no token before it changes. For live typing,
     pass the same CheckpointScanner on every keystroke.
     """
-    raw = blank_macros(prefix, macros)
-    return _parser().parse(raw + (scanner or FreshScanner()).suffix(raw))
+    return parse(prefix, macros, repair=True, scanner=scanner)
 
 
 def _token(node: Node, field: str | None, in_error: bool) -> Token:

@@ -1,6 +1,6 @@
 import random
 
-from mini_copilot.parsing.repair import CheckpointScanner, ClosingScanner, FreshScanner, closing_suffix
+from mini_copilot.parsing.cst.repair import CheckpointScanner, ClosingScanner, FreshScanner, closing_suffix
 
 
 def test_closing_suffix_closes_innermost_first() -> None:
@@ -17,7 +17,7 @@ def test_closing_suffix_finishes_open_string_comment_and_if() -> None:
     assert closing_suffix("int x; /* note (") == b"*/"
 
 
-TRICKY = rb'''#ifndef G
+TRICKY = rb"""#ifndef G
 #define G
 #include <vector> // (
 namespace n {
@@ -34,7 +34,7 @@ template <typename T> int f(T x[3]) {
 }
 }  // n
 #endif
-'''
+"""
 
 
 def test_checkpoint_scanner_matches_a_fresh_scan_under_random_edits() -> None:

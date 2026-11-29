@@ -12,7 +12,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
-from mini_copilot.parsing.lexing import SKIPPED_OR_BRACKET, to_bytes
+from mini_copilot.parsing.cst.lexing import SKIPPED_OR_BRACKET, to_bytes
 
 _CLOSER = {ord("("): b")", ord("["): b"]", ord("{"): b"}"}
 _OPEN_IF = re.compile(rb"^[ \t]*#[ \t]*if(?:n?def)?\b")
