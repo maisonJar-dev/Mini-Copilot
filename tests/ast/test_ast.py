@@ -1,4 +1,4 @@
-from mini_copilot.parsing.ast import Slot, slot_at, slots
+from mini_copilot.parsing.ast import Slot, SlotModel, slot_at, slots
 from mini_copilot.parsing.cst import Frame, parse, parse_prefix
 
 
@@ -74,3 +74,27 @@ def test_error_tokens_are_kept_and_flagged() -> None:
 def test_live_slot_descends_into_error_regions() -> None:
     source = "int a; @ int b;"
     assert slot_at(parse(source), source.index("@")).in_error
+
+
+def slot_model() -> SlotModel:
+    model = SlotModel(depth=4)
+    model.train(parse("int f(int a, int b) { return a + b; }\nint g(int c) { return c * d; }"))
+    model.fit()
+    return model
+
+
+def test_slot_model_predicts_from_the_slot() -> None:
+    model = slot_model()
+    operand = live_slot("int h(int x) { return x + ")
+    assert model.kind(operand) == "identifier"
+    assert {w for w, _ in model.suggest(operand, k=2)} == {"b", "d"}
+    after_return = [w for w, _ in model.suggest(live_slot("int h(int x) { return "), k=3)]
+    assert after_return[0] == ";"  # the closing ; sits directly in return_statement too
+
+
+def test_slot_model_filters_by_typed_prefix_and_backs_off() -> None:
+    model = slot_model()
+    slot = live_slot("int h(int x) { return ")
+    assert [w for w, _ in model.suggest(slot, k=1, prefix="c")] == ["c"]
+    assert model.suggest(slot, k=3, prefix="zzz") == []
+    assert model.prob(slot, "a") > 0
