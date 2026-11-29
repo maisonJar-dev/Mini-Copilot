@@ -44,7 +44,7 @@ def to_json(node: Node, field: str | None = None) -> list[object]:
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CST: {title}</title>
+<title>{title}</title>
 <style>
   :root {{ --bg:#fff; --fg:#1f2328; --muted:#6e7781; --field:#8250df; --leaf:#0a3069;
           --err:#fde2e1; --err-fg:#a40e26; --miss:#fff1d6; --line:#d8dee4; }}
@@ -85,9 +85,10 @@ const TREE = {data};
 const NAMED = 1, ERROR = 2, MISSING = 4, HAS_ERROR = 16;
 
 function row(node) {{
-  const [type, field, flags, line, text, children] = node;
+  const [type, field, flags, line, text, children, tip] = node;
   const li = document.createElement("li");
   const div = document.createElement("div");
+  if (tip) div.title = tip;
   div.className = "row" + (children.length ? " branch" : "")
     + (flags & ERROR ? " error" : "") + (flags & MISSING ? " missing" : "");
   const arrow = document.createElement("span");
@@ -202,7 +203,7 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"cst_{source_file.stem}.html"
     payload = json.dumps(data, separators=(",", ":")).replace("</", "<\\/")
-    out.write_text(PAGE.format(title=html.escape(str(shown)), stats=html.escape(stats), data=payload))
+    out.write_text(PAGE.format(title=html.escape(f"CST: {shown}"), stats=html.escape(stats), data=payload))
     print(f"{shown}: {stats}\n-> {out.relative_to(REPO_ROOT)}")
 
 
