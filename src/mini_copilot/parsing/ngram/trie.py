@@ -81,6 +81,3 @@ class Trie(Generic[T]):
             if depth:
                 yield depth, node
             stack.extend((depth + 1, child) for child in (node.children or {}).values())
-
-    def __len__(self) -> int:
-        return sum(1 for _ in self.walk())

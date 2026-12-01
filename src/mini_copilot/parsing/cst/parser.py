@@ -33,7 +33,6 @@ class Token:
     start_point: tuple[int, int]
     field: str | None
     is_named: bool
-    is_extra: bool
     is_missing: bool
     in_error: bool
 
@@ -42,16 +41,6 @@ class Token:
 class Frame:
     type: str
     field: str | None
-
-
-@dataclass(frozen=True, slots=True)
-class ASTContext:
-    frames: tuple[Frame, ...]
-    token: Token | None
-    in_error: bool
-
-    def key(self, depth: int) -> tuple[Frame, ...]:
-        return self.frames[-depth:] if depth > 0 else ()
 
 
 @cache
@@ -69,8 +58,10 @@ def parse(
     """Parse C++ source. Both clean-up steps are optional and off by default.
 
     macros: names to blank before parsing (see blank_macros); empty skips the step.
-    repair: treat the source as a prefix cut at the cursor and close what is
-    still open after it (see repair.py). `scanner` is used only when repair is on.
+    repair: treat the source as code cut off at the cursor and close what is
+    still open after it (see repair.py). The added text sits after the cursor,
+    so no token before it changes. For live typing, pass the same
+    CheckpointScanner on every keystroke; `scanner` is used only when repair is on.
     """
     raw = to_bytes(source)
     if macros:
@@ -80,17 +71,7 @@ def parse(
     return _parser().parse(raw)
 
 
-def parse_prefix(prefix: str | bytes, macros: Iterable[str] = (), scanner: ClosingScanner | None = None) -> Tree:
-    """parse(..., repair=True): code cut off at the cursor, closed after it.
-
-    Use len(prefix in bytes) as the cursor for ast_context. The added text sits
-    entirely after the cursor, so no token before it changes. For live typing,
-    pass the same CheckpointScanner on every keystroke.
-    """
-    return parse(prefix, macros, repair=True, scanner=scanner)
-
-
-def _token(node: Node, field: str | None, in_error: bool) -> Token:
+def to_token(node: Node, field: str | None, in_error: bool) -> Token:
     return Token(
         text=node.text.decode("utf-8", errors="replace") if node.text else "",
         type=node.type,
@@ -99,7 +80,6 @@ def _token(node: Node, field: str | None, in_error: bool) -> Token:
         start_point=(node.start_point.row, node.start_point.column),
         field=field,
         is_named=node.is_named,
-        is_extra=node.is_extra,
         is_missing=node.is_missing,
         in_error=in_error or node.is_error,
     )
@@ -121,7 +101,7 @@ def tokens(tree: Tree, *, comments: bool = False, missing: bool = False) -> Iter
         if node.child_count == 0:
             keep = (comments or node.type != "comment") and (missing or not node.is_missing)
             if keep:
-                yield _token(node, cursor.field_name, bool(error_depths))
+                yield to_token(node, cursor.field_name, bool(error_depths))
         elif cursor.goto_first_child():
             depth += 1
             continue
@@ -133,32 +113,3 @@ def tokens(tree: Tree, *, comments: bool = False, missing: bool = False) -> Iter
             depth -= 1
         if error_depths and error_depths[-1] == depth:
             error_depths.pop()
-
-
-def ast_context(tree: Tree, cursor_byte: int) -> ASTContext:
-    """Named ancestors + field labels of the token at or just before the cursor.
-
-    That token is the one being typed (cursor inside it) or the last one
-    finished (cursor between tokens). MISSING nodes are never chosen.
-    """
-    cursor = tree.walk()
-    path: list[tuple[Node, str | None]] = [(cursor.node, None)]
-    while cursor.goto_first_child():
-        chosen: tuple[Node, str | None] | None = None
-        while cursor.node.start_byte < cursor_byte:
-            if not cursor.node.is_missing:
-                chosen = (cursor.node, cursor.field_name)
-            if not cursor.goto_next_sibling():
-                break
-        if chosen is None:
-            break
-        path.append(chosen)
-        cursor = chosen[0].walk()
-
-    leaf, leaf_field = path[-1]
-    in_error = any(node.is_error for node, _ in path)
-    is_leaf = leaf.child_count == 0 and len(path) > 1
-    token = _token(leaf, leaf_field, in_error) if is_leaf else None
-    ancestors = path[:-1] if token is not None else path
-    frames = tuple(Frame(n.type, f) for n, f in ancestors if n.is_named)
-    return ASTContext(frames=frames, token=token, in_error=in_error)

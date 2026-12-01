@@ -30,3 +30,11 @@ While visiting a node `cursor.field_name` tells which slot of the parent the nod
 **The error flag**
 A small stack records the depths where the walk entered an `ERROR` node. 
 
+# AST Implementation 
+
+## My research
+
+Will need a list of nodes regarding the kinds of categories we can 
+expect to come to. Nodes should represent categories of our language that 
+would have a large impact in normal useage. 
+

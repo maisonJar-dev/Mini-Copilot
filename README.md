@@ -96,15 +96,10 @@ Fill data/train + data/test/ , writes data/split_manifest.csv
 python scripts/split_data.py
 ```
 
-## Tools
-Interactive HTML views, written to `analysis/figures/` (run after `fetch_data` and `split_data`).
-Each defaults to the first training file; pass `--file path/to/file.cpp` for another.
+## Evaluating
+Train every model on `data/train`, score them on `data/test`, write `analysis/results/eval.json`.
 ```
-python tools/cst_tree.py                  # every CST node; ERROR red, MISSING orange
-python tools/ast_tree.py                  # named nodes + fields; hover a token for its slot
-python tools/ngram_tree.py --model word   # word trie: counts and Kneser-Ney probabilities
-python tools/ngram_tree.py --model letter # spelling tree from token start
-xdg-open analysis/figures/cst_olcPGEX_Graphics2D.html
+python scripts/evaluate.py
 ```
 
 ## Development

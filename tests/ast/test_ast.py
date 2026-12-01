@@ -1,5 +1,6 @@
 from mini_copilot.parsing.ast import Slot, SlotModel, slot_at, slots
-from mini_copilot.parsing.cst import Frame, parse, parse_prefix
+from mini_copilot.parsing.cst import Frame, parse
+from mini_copilot.parsing.cst.repair import CheckpointScanner
 
 
 def training_slot(source: str, text: str) -> Slot:
@@ -7,7 +8,7 @@ def training_slot(source: str, text: str) -> Slot:
 
 
 def live_slot(prefix: str) -> Slot:
-    return slot_at(parse_prefix(prefix), len(prefix.encode()))
+    return slot_at(parse(prefix, repair=True), len(prefix.encode()))
 
 
 def test_slots_cover_every_token_in_order() -> None:
@@ -98,3 +99,19 @@ def test_slot_model_filters_by_typed_prefix_and_backs_off() -> None:
     assert [w for w, _ in model.suggest(slot, k=1, prefix="c")] == ["c"]
     assert model.suggest(slot, k=3, prefix="zzz") == []
     assert model.prob(slot, "a") > 0
+
+
+def test_repair_gives_real_context_at_the_cursor() -> None:
+    prefix = "int main() {\n  int x = 1;\n  x = foo("
+    assert len(slot_at(parse(prefix), len(prefix)).frames) == 1  # unrepaired: only translation_unit
+    slot = live_slot(prefix)
+    assert not slot.in_error
+    assert [f.type for f in slot.frames[-2:]] == ["call_expression", "argument_list"]
+
+
+def test_repair_with_a_checkpoint_scanner_matches_a_fresh_scan() -> None:
+    scanner = CheckpointScanner()
+    prefix = "int main() {\n  x = foo("
+    for end in range(1, len(prefix) + 1):
+        tree = parse(prefix[:end], repair=True, scanner=scanner)
+    assert slot_at(tree, len(prefix)) == live_slot(prefix)

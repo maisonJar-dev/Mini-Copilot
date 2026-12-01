@@ -1,5 +1,4 @@
-from mini_copilot.parsing.cst import Frame, ast_context, parse, parse_prefix, tokens
-from mini_copilot.parsing.cst.repair import CheckpointScanner
+from mini_copilot.parsing.cst import parse, tokens
 
 
 def texts(source: str, **kwargs: bool) -> list[str]:
@@ -59,54 +58,7 @@ def test_missing_tokens_only_when_asked() -> None:
     assert missing[0].text == ""
 
 
-def test_ast_context_inside_expression() -> None:
-    source = "int f(int a) { return a + b; }"
-    ctx = ast_context(parse(source), source.index("b") + 1)
-    assert ctx.token is not None
-    assert (ctx.token.text, ctx.token.field) == ("b", "right")
-    assert ctx.frames[-1] == Frame("binary_expression", None)
-    assert Frame("compound_statement", "body") in ctx.frames
-    assert not ctx.in_error
-
-
-def test_ast_context_mid_token_picks_the_token_being_typed() -> None:
-    source = "int f() { return value; }"
-    ctx = ast_context(parse(source), source.index("value") + 3)
-    assert ctx.token is not None and ctx.token.text == "value"
-
-
-def test_ast_context_key_is_hashable_and_bounded() -> None:
-    source = "int f() { if (x) { return 1; } }"
-    ctx = ast_context(parse(source), source.index("1") + 1)
-    assert len(ctx.key(2)) == 2
-    assert ctx.key(0) == ()
-    assert hash(ctx.key(3)) == hash(ctx.key(3))
-
-
-def test_ast_context_on_empty_source() -> None:
-    ctx = ast_context(parse(""), 0)
-    assert ctx.token is None
-    assert ctx.frames == (Frame("translation_unit", None),)
-
-
 def test_blanked_macro_fixes_the_parse() -> None:
     source = "struct v { void swap(v& x) NOEXC; };"
     assert parse(source).root_node.has_error
     assert not parse(source, ["NOEXC"]).root_node.has_error
-
-
-def test_parse_prefix_gives_real_context_at_the_cursor() -> None:
-    prefix = "int main() {\n  int x = 1;\n  x = foo("
-    assert ast_context(parse(prefix), len(prefix)).frames[-1].type == "ERROR"
-    ctx = ast_context(parse_prefix(prefix), len(prefix))
-    assert not ctx.in_error
-    assert [f.type for f in ctx.frames[-2:]] == ["call_expression", "argument_list"]
-
-
-def test_parse_prefix_accepts_a_checkpoint_scanner() -> None:
-    scanner = CheckpointScanner()
-    prefix = "int main() {\n  x = foo("
-    for end in range(1, len(prefix) + 1):
-        tree = parse_prefix(prefix[:end], scanner=scanner)
-    ctx = ast_context(tree, len(prefix))
-    assert [f.type for f in ctx.frames[-2:]] == ["call_expression", "argument_list"]

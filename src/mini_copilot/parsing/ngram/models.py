@@ -33,7 +33,12 @@ class WordModel:
     def suggest(self, tree: Tree, cursor_byte: int, k: int = 10) -> list[tuple[str, float]]:
         """Next tokens after the cursor. History = tokens ending at or before it."""
         history = [t.text for t in tokens(tree) if t.end_byte <= cursor_byte]
-        return [(str(w), p) for w, p in self.lm.rank(history, k + 1) if w != EOS][:k]
+        return self.complete(history, k=k)
+
+    def complete(self, history: list[str], prefix: str = "", k: int = 10) -> list[tuple[str, float]]:
+        """Next tokens after `history` that start with `prefix` (the part of the token already typed)."""
+        candidates = [w for w in self.lm.vocab if w != EOS and str(w).startswith(prefix)] if prefix else None
+        return [(str(w), p) for w, p in self.lm.rank(history, k + 1, candidates) if w != EOS][:k]
 
 
 class LetterModel:

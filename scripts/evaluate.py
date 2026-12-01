@@ -38,7 +38,7 @@ from mini_copilot.parsing.ast import Sample, Slot, SlotModel, slot_at, slots
 from mini_copilot.parsing.cst import parse
 from mini_copilot.parsing.cst.lexing import to_bytes
 from mini_copilot.parsing.cst.macros import blank_macros
-from mini_copilot.parsing.ngram import EOS, KneserNey, LetterModel, WordModel
+from mini_copilot.parsing.ngram import EOS, LetterModel, WordModel
 
 TYPED = (0, 1, 2, 3)
 K = 10
@@ -88,19 +88,11 @@ def rank_of(text: str, suggestions: list[str]) -> int | None:
     return suggestions.index(text) + 1 if text in suggestions else None
 
 
-def word_rank(lm: KneserNey[str], vocab: list[str], history: list[str], typed: str, k: int) -> list[tuple[str, float]]:
-    candidates = None if not typed else [w for w in vocab if w.startswith(typed)]
-    pool = lm.rank(history, k + 1, candidates) if candidates is None else lm.rank(history, k, candidates)
-    return [(str(w), p) for w, p in pool if w != EOS and str(w).startswith(typed)][:k]
-
-
-def combine(
-    lm: KneserNey[str], vocab: list[str], ast: SlotModel, slot: Slot, history: list[str], typed: str
-) -> list[str]:
-    words = dict(word_rank(lm, vocab, history, typed, 50))
+def combine(word: WordModel, ast: SlotModel, slot: Slot, history: list[str], typed: str) -> list[str]:
+    words = dict(word.complete(history, typed, 50))
     for text, _ in ast.suggest(slot, 50, typed):
         words.setdefault(text, 0.0)
-    probs = dict(lm.rank(history, len(words), list(words))) if words else {}
+    probs = dict(word.lm.rank(history, len(words), list(words))) if words else {}
     scored = {w: 0.5 * float(probs.get(w, 0.0)) + 0.5 * ast.prob(slot, w) for w in words}
     return [w for w, _ in sorted(scored.items(), key=lambda kv: -kv[1])[:K]]
 
@@ -162,7 +154,6 @@ def main() -> None:
     for sample in (s for tree in train_trees for s in slots(tree)):
         unigram[sample.token.text] += 1
     ranked_unigram = [w for w, _ in unigram.most_common()]
-    vocab = [str(w) for w in word.lm.vocab if w != EOS]
     results["train"] = {
         "files": len(train_trees),
         "tokens": sum(unigram.values()),
@@ -206,11 +197,11 @@ def main() -> None:
         if model == "unigram":
             return [w for w in ranked_unigram if w.startswith(typed)][:K]
         if model == "word":
-            return [w for w, _ in word_rank(word.lm, vocab, history, typed, K)]
+            return [w for w, _ in word.complete(history, typed, K)]
         if model == "letter":
             return [w for w, _ in letter.complete(typed, k=K)]
         if model == "word+ast":
-            return combine(word.lm, vocab, ast, live, history, typed)
+            return combine(word, ast, live, history, typed)
         slot = {"ast": live, "ast_norepair": norepair, "ast_oracle": oracle}[model]
         return [w for w, _ in ast.suggest(slot, K, typed, depth=4)]
 
@@ -324,18 +315,17 @@ def main() -> None:
     ablate_points = points[:800]
     order_rows = []
     for order in WORD_ORDERS:
-        if order == 10:
-            lm = word.lm
-        else:
+        model = word
+        if order != word.lm.order:
             model = WordModel(order)
             for tree in train_trees:
                 model.train(tree)
             model.fit()
-            lm = model.lm
         hits1 = hits5 = 0
         for f, i in ablate_points:
             samples = test[f][2]
-            ranked = [w for w, _ in word_rank(lm, vocab, [s.token.text for s in samples[max(0, i - 9) : i]], "", K)]
+            history = [s.token.text for s in samples[max(0, i - 9) : i]]
+            ranked = [w for w, _ in model.complete(history, k=K)]
             r = rank_of(samples[i].token.text, ranked)
             hits1 += r == 1
             hits5 += r is not None and r <= 5

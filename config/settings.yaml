@@ -2,9 +2,7 @@ paths:
   raw_dir: data/raw              # untouched downloads (git-ignored)
   train_dir: data/train          # split output (git-ignored)
   test_dir: data/test
-  figures_dir: analysis/figures
   results_dir: analysis/results
-  procedure_dir: analysis/procedural
   sources_csv: data/sources.csv              # committed: what was fetched (fetch_data.py)
   manifest_csv: data/split_manifest.csv      # committed: which project went where (split_data.py)
 
@@ -41,6 +39,3 @@ parsing:
     - CXXOPTS_NODISCARD     # cxxopts: 0.8% -> 0.3%
     - CXXOPTS_LINKONCE
     - TINYXML2_LIB          # tinyxml2: 1.0% -> 0.0%
-
-# models:
-# evaluate: 

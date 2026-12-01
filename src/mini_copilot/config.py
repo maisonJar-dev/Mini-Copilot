@@ -1,4 +1,4 @@
-"""Typed view of config/settings.yaml, shared by scripts/, tools/ and src/.
+"""Typed view of config/settings.yaml, shared by scripts/ and src/.
 
 Every model forbids unknown keys, so a typo in the YAML fails loudly instead
 of silently falling back to a default. Relative paths are resolved against the
@@ -45,9 +45,7 @@ class PathsConfig(_Strict):
     raw_dir: Path
     train_dir: Path
     test_dir: Path
-    figures_dir: Path
     results_dir: Path
-    procedure_dir: Path
     sources_csv: Path
     manifest_csv: Path
 

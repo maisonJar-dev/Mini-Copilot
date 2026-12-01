@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from mini_copilot.parsing.cst import parse, parse_prefix
+from mini_copilot.parsing.cst import parse
 from mini_copilot.parsing.ngram import BOS, KneserNey, LetterModel, Trie, WordModel
 
 TRAIN = """
@@ -74,7 +74,7 @@ def test_word_model_ignores_repair_text_after_cursor() -> None:
     prefix = "int div(int a, int b) { return a"
     model = word_model()
     plain = model.suggest(parse(prefix), len(prefix))
-    repaired = model.suggest(parse_prefix(prefix), len(prefix))
+    repaired = model.suggest(parse(prefix, repair=True), len(prefix))
     assert plain == repaired
 
 

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 
 from tree_sitter import Node, Tree
 
-from mini_copilot.parsing.cst.parser import Frame, Token, _token
+from mini_copilot.parsing.cst.parser import Frame, Token, to_token
 
 Path = list[tuple[Node, str | None]]
 
@@ -65,7 +65,7 @@ def slots(tree: Tree) -> Iterator[Sample]:
         if node.child_count == 0:
             if not (node.is_missing or is_skipped(node)):
                 slot = _slot(path, node.start_byte)
-                yield Sample(slot, _token(node, path[-1][1], slot.in_error))
+                yield Sample(slot, to_token(node, path[-1][1], slot.in_error))
         elif cursor.goto_first_child():
             path.append((cursor.node, cursor.field_name))
             continue
@@ -86,7 +86,7 @@ def slot_at(tree: Tree, cursor_byte: int) -> Slot:
     """Slot of the next token at the cursor.
 
     The next token is the first leaf ending after the cursor, or a zero-width
-    MISSING node at it. In a parse_prefix tree that leaf is the parser's guess
+    MISSING node at it. In a repaired tree (parse(..., repair=True)) that leaf is the parser's guess
     (MISSING) or a closer the repair appended, both of which sit in the slot
     the user is about to fill. Whitespace before the cursor is skipped first:
     tree-sitter puts a MISSING node right after the last token, not at the cursor.
