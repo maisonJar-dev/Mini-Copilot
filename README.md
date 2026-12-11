@@ -35,7 +35,8 @@ flowchart LR
 ## Testing
 ```mermaid
 flowchart LR
-    TY["Typed code up to cursor<br/>(or test file cut point)"] -->|"partial file"| TS["tree-sitter parser"]
+    TY["Typed code up to cursor<br/>(or test file cut point)"] -->|"partial file"| RP["Repair<br/>close what is open"]
+    RP -->|"closed prefix"| TS["tree-sitter parser"]
     TS -->|"CST with ERROR / MISSING"| CST["CST"]
 
     LC[("Letter n-gram counts")] -.->|"loaded"| LM["Letter n-gram model"]
@@ -45,31 +46,31 @@ flowchart LR
     CST -->|"last n-1 chars"| LM
     CST -->|"last n-1 tokens"| WM
     CST -->|"AST view"| AM
-    CST -->|"walk up from cursor"| SC["Scope candidates"]
-    CST -->|"AST context key"| CA["Structural cache"]
+    CST -.->|"walk up from cursor"| SC["Scope candidates<br/>(planned)"]
+    CST -.->|"AST context key"| CA["Structural cache<br/>(planned)"]
 
-    LM -->|"candidates"| CR["Combine & rank"]
+    LM -->|"candidates"| CR["Combine & rank<br/>(planned)"]
     WM -->|"candidates"| CR
     AM -->|"token kind + candidates"| CR
-    SC -->|"in-scope names"| CR
-    CA -->|"recent tokens here"| CR
+    SC -.->|"in-scope names"| CR
+    CA -.->|"recent tokens here"| CR
 
     CR -->|"ranked list"| PF["Prefix filter"]
-    PF -->|"top-k suggestions"| OUT["Output<br/>editor or evaluation"]
+    PF -->|"top-k suggestions"| OUT["Output<br/>evaluation"]
 
     classDef input fill:#e5e7eb,stroke:#4b5563,color:#111827
     classDef parse fill:#dbeafe,stroke:#1d4ed8,color:#0b1f4b
     classDef store fill:#fef3c7,stroke:#b45309,color:#451a03
     classDef model fill:#ede9fe,stroke:#6d28d9,color:#2e1065
-    classDef live fill:#dcfce7,stroke:#15803d,color:#052e16
+    classDef planned fill:#f3f4f6,stroke:#9ca3af,color:#6b7280,stroke-dasharray:4 3
     classDef combine fill:#ffedd5,stroke:#c2410c,color:#431407
     classDef out fill:#fce7f3,stroke:#be185d,color:#500724
 
     class TY input
-    class TS,CST parse
+    class RP,TS,CST parse
     class LC,WC,AC store
     class LM,WM,AM model
-    class SC,CA live
+    class SC,CA planned
     class CR,PF combine
     class OUT out
 ```

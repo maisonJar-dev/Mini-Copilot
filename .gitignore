@@ -11,7 +11,5 @@ data/test/*
 data/train/*
 !data/train/.gitkeep
 
-# Tool visualizer outputs
-analysis/figures/*.html
 # Evaluation outputs (regenerate with scripts/evaluate.py)
 analysis/results/*
