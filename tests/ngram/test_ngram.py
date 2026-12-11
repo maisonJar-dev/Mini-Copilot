@@ -2,8 +2,8 @@ import math
 
 import pytest
 
+from mini_copilot.models.ngram import BOS, UNK, KneserNey, LetterModel, Trie, WordModel
 from mini_copilot.parsing.cst import parse
-from mini_copilot.parsing.ngram import BOS, KneserNey, LetterModel, Trie, WordModel
 
 TRAIN = """
 int add(int a, int b) { return a + b; }
@@ -36,7 +36,7 @@ def test_kneser_ney_probabilities_sum_to_one(history: list[str]) -> None:
     for seq in ["abc", "abd", "acb", "bca", "aab"]:
         lm.add(seq)
     lm.fit()
-    assert math.isclose(sum(lm.prob(w, history) for w in lm.trie.root.children or ()), 1.0)
+    assert math.isclose(sum(lm.prob(w, history) for w in lm.vocab), 1.0)
     assert all(0 < d <= 1 for d in lm.discounts)
 
 
@@ -92,6 +92,15 @@ def test_unpadded_history_sums_to_one_at_a_lower_order() -> None:
     for seq in ["abcab", "bcabc", "cab"]:
         lm.add(seq)
     lm.fit()
-    vocab = lm.trie.root.children or ()
-    assert math.isclose(sum(lm.prob(w, ["a"], pad=False) for w in vocab), 1.0)
+    assert math.isclose(sum(lm.prob(w, ["a"], pad=False) for w in lm.vocab), 1.0)
     assert lm.prob("b", ["a"], pad=False) != lm.prob("b", ["a"])
+
+
+def test_unseen_items_score_as_unk_and_bos_is_not_an_outcome() -> None:
+    lm: KneserNey[str] = KneserNey(3)
+    for seq in ["abc", "abd"]:
+        lm.add(seq)
+    lm.fit()
+    assert BOS not in lm.vocab and UNK in lm.vocab
+    assert lm.prob("Q", ["a", "b"]) == lm.prob(UNK, ["a", "b"]) > 0
+    assert UNK not in [w for w, _ in lm.rank(["a", "b"], 10, candidates=lm.vocab)]

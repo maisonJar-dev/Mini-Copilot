@@ -1,13 +1,4 @@
-"""Letter and word n-gram models. The CST is only their tokenizer.
-
-Both take trees, so the caller decides how they were parsed: plain
-parse(source), or with macro blanking and prefix repair switched on.
-
-WordModel: the next whole token from the tokens before the cursor.
-LetterModel: completes the token being typed. Each token spelling is one
-sequence (^ r e t u r n $ via BOS/EOS), so letter n-grams never cross tokens and
-each distinct spelling is added once, weighted by how often it occurs.
-"""
+"""Letter and word n-gram models. The CST is only their tokenizer."""
 
 from __future__ import annotations
 
@@ -16,8 +7,9 @@ from heapq import nlargest
 
 from tree_sitter import Tree
 
+from mini_copilot.models.base import Context, Suggestions
+from mini_copilot.models.ngram.kneser_ney import EOS, KneserNey
 from mini_copilot.parsing.cst import tokens
-from mini_copilot.parsing.ngram.kneser_ney import EOS, KneserNey
 
 
 class WordModel:
@@ -29,6 +21,9 @@ class WordModel:
 
     def fit(self) -> None:
         self.lm.fit()
+
+    def predict(self, context: Context, typed: str, k: int) -> Suggestions:
+        return self.complete(context.history, typed, k)
 
     def suggest(self, tree: Tree, cursor_byte: int, k: int = 10) -> list[tuple[str, float]]:
         """Next tokens after the cursor. History = tokens ending at or before it."""
@@ -55,12 +50,11 @@ class LetterModel:
         self._spellings.clear()
         self.lm.fit()
 
-    def complete(self, partial: str, k: int = 5, beam: int = 8, max_len: int = 40) -> list[tuple[str, float]]:
-        """Most likely whole tokens starting with `partial`, by beam search over letters.
+    def predict(self, context: Context, typed: str, k: int) -> Suggestions:
+        return self.complete(typed, k=k)
 
-        Score = P(remaining letters + end | partial). A finished token that
-        already outscores every open beam cannot be beaten, so the search stops.
-        """
+    def complete(self, partial: str, k: int = 5, beam: int = 8, max_len: int = 40) -> list[tuple[str, float]]:
+        """Most likely whole tokens starting with `partial`, by beam search over letters."""
         letters = self.lm.vocab
         open_beams: list[tuple[str, float]] = [(partial, 1.0)]
         done: list[tuple[str, float]] = []

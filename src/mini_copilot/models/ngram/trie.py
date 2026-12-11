@@ -1,11 +1,4 @@
-"""Counting trie: every node is one n-gram, spelled by its path from the root.
-
-add() walks one path per start position, so a sequence of length L costs
-O(L * depth) and every n-gram of every order up to depth is counted once per
-occurrence. count_continuations() then fills in, for each n-gram s, how many
-distinct items x were seen right before it (the number of distinct x + s),
-which is what Kneser-Ney uses for its lower orders.
-"""
+"""Counting trie: every node is one n-gram, spelled by its path from the root."""
 
 from __future__ import annotations
 
@@ -20,10 +13,10 @@ class Node(Generic[T]):
 
     def __init__(self) -> None:
         self.children: dict[T, Node[T]] | None = None
-        self.count = 0  # occurrences of this n-gram (weighted)
-        self.cont = 0  # distinct items seen right before it
-        self.total = 0  # sum of the children's weights (filled by the model)
-        self.types = 0  # children with a positive weight (filled by the model)
+        self.count = 0
+        self.cont = 0
+        self.total = 0
+        self.types = 0
 
     def child(self, item: T) -> Node[T] | None:
         return self.children.get(item) if self.children else None
@@ -57,11 +50,7 @@ class Trie(Generic[T]):
         return node
 
     def count_continuations(self) -> None:
-        """Set cont on every node. Walks each subtree x... in step with the root.
-
-        Node (x, s..., c) exists, so (s..., c) does too: it ends at the same
-        position and starts later, so a shorter window counted it.
-        """
+        """Set `cont`: how many distinct items were seen right before each n-gram."""
         for _, node in self.walk():
             node.cont = 0
         for top in (self.root.children or {}).values():

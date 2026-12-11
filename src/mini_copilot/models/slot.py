@@ -1,23 +1,22 @@
-"""Count-based AST model: which tokens fill a slot, backing off to shallower keys.
+"""AST model: which tokens fill a slot, with interpolated Kneser-Ney over the slot's frames.
 
-Training counts, for every token and every depth d up to `depth`, the token's
-text and type under its slot key key(d) (the last d frames plus the field).
-Prediction walks from the deepest key that was seen in training to the
-shallowest, taking the most frequent tokens at each level that match what the
-user has typed so far, until k are found. A baseline: no smoothing, no mixing
-of levels, just the most specific evidence available first.
-"""
+The slot's last `depth` frames play the role of an n-gram history: depth 4 is the longest "history",
+depth 0 (field only) the shortest. Short slots are padded with START frames, like BOS in an n-gram."""
 
 from __future__ import annotations
 
 from collections import Counter, defaultdict
+from heapq import nlargest
 
 from tree_sitter import Tree
 
+from mini_copilot.models.base import Context, Suggestions
+from mini_copilot.models.ngram.kneser_ney import DEFAULT_DISCOUNT, UNK
 from mini_copilot.parsing.ast.slots import Slot, slots
 from mini_copilot.parsing.cst.parser import Frame
 
 Key = tuple[tuple[Frame, ...], str | None]
+START = Frame("<s>", None)
 
 
 class SlotModel:
@@ -25,47 +24,79 @@ class SlotModel:
         self.depth = depth
         self.tokens: defaultdict[Key, Counter[str]] = defaultdict(Counter)
         self.kinds: defaultdict[Key, Counter[str]] = defaultdict(Counter)
-        self._ranked: dict[Key, list[tuple[str, int]]] = {}
-        self._totals: dict[Key, int] = {}
+        self.levels: list[dict[Key, Counter[str]]] = []
+        self.totals: list[dict[Key, int]] = []
+        self.discounts: list[float] = []
+        self.vocab: set[str] = set()
+
+    def chain(self, slot: Slot) -> list[Key]:
+        """Keys from depth 0 (field only) up to `depth` frames, padded with START."""
+        frames = ((START,) * self.depth + slot.frames)[-self.depth :] if self.depth else ()
+        return [(frames[self.depth - d :] if d else (), slot.field) for d in range(self.depth + 1)]
 
     def train(self, tree: Tree) -> None:
         for sample in slots(tree):
+            self.tokens[self.chain(sample.slot)[-1]][sample.token.text] += 1
             for d in range(min(self.depth, len(sample.slot.frames)) + 1):
-                key = sample.slot.key(d)
-                self.tokens[key][sample.token.text] += 1
-                self.kinds[key][sample.token.type] += 1
+                self.kinds[sample.slot.key(d)][sample.token.type] += 1
 
     def fit(self) -> None:
-        self._ranked = {key: counts.most_common() for key, counts in self.tokens.items()}
-        self._totals = {key: counts.total() for key, counts in self.tokens.items()}
+        """Deepest level: raw counts. Each shallower level: in how many deeper keys a token appears."""
+        levels: list[dict[Key, Counter[str]]] = [dict(self.tokens)]
+        for _ in range(self.depth):
+            shallower: defaultdict[Key, Counter[str]] = defaultdict(Counter)
+            for (frames, field), counts in levels[0].items():
+                shallower[(frames[1:], field)].update(counts.keys())
+            levels.insert(0, dict(shallower))
+        self.levels = levels
+        self.totals = [{key: counts.total() for key, counts in level.items()} for level in levels]
+        self.discounts = [self._discount(level) for level in levels]
+        self.vocab = {text for counts in self.tokens.values() for text in counts} | {UNK}
 
-    def _keys(self, slot: Slot, depth: int | None) -> list[Key]:
-        top = min(self.depth if depth is None else depth, len(slot.frames))
-        return [slot.key(d) for d in range(top, -1, -1) if slot.key(d) in self._ranked]
+    @staticmethod
+    def _discount(level: dict[Key, Counter[str]]) -> float:
+        counts = Counter(c for table in level.values() for c in table.values() if c <= 2)
+        n1, n2 = counts[1], counts[2]
+        return n1 / (n1 + 2 * n2) if n1 + 2 * n2 else DEFAULT_DISCOUNT
 
-    def suggest(self, slot: Slot, k: int = 10, prefix: str = "", depth: int | None = None) -> list[tuple[str, float]]:
-        """Top-k tokens for the slot, most specific key first. Score = share within its key."""
-        out: list[tuple[str, float]] = []
-        seen: set[str] = set()
-        for key in self._keys(slot, depth):
-            total = self._totals[key]
-            for text, count in self._ranked[key]:
-                if text not in seen and text.startswith(prefix):
-                    seen.add(text)
-                    out.append((text, count / total))
-                    if len(out) == k:
-                        return out
-        return out
+    def prob(self, slot: Slot, text: str) -> float:
+        """P(text | slot), interpolated Kneser-Ney. Never 0: the base is uniform over the vocabulary, UNK included.
+        A token never seen in training is scored as UNK."""
+        if text not in self.vocab:
+            text = UNK
+        p = 1.0 / len(self.vocab)
+        for d, key in enumerate(self.chain(slot)):
+            table = self.levels[d].get(key)
+            if table is None:
+                continue
+            total, discount = self.totals[d][key], self.discounts[d]
+            p = max(table[text] - discount, 0) / total + discount * len(table) / total * p
+        return p
 
-    def prob(self, slot: Slot, text: str, depth: int | None = None) -> float:
-        """Share of `text` under the deepest seen key that contains it (0 if none does)."""
-        for key in self._keys(slot, depth):
-            count = self.tokens[key][text]
-            if count:
-                return count / self._totals[key]
-        return 0.0
+    def predict(self, context: Context, typed: str, k: int) -> Suggestions:
+        return self.suggest(context.slot, k, typed)
+
+    def suggest(self, slot: Slot, k: int = 10, prefix: str = "") -> list[tuple[str, float]]:
+        """Top-k tokens for the slot by Kneser-Ney probability: prob() for every candidate in one pass."""
+        scores: dict[str, float] = {}
+        unseen = 1.0 / len(self.vocab)
+        for d, key in enumerate(self.chain(slot)):
+            table = self.levels[d].get(key)
+            if table is None:
+                continue
+            total, discount = self.totals[d][key], self.discounts[d]
+            backoff = discount * len(table) / total
+            updated = {text: backoff * p for text, p in scores.items()}
+            for text, count in table.items():
+                if text.startswith(prefix):
+                    updated[text] = max(count - discount, 0) / total + backoff * scores.get(text, unseen)
+            scores, unseen = updated, backoff * unseen
+        return nlargest(k, scores.items(), key=lambda pair: pair[1])
 
     def kind(self, slot: Slot, depth: int | None = None) -> str | None:
         """Most frequent token type under the deepest seen key: "what kind of token goes here"."""
-        keys = self._keys(slot, depth)
-        return self.kinds[keys[0]].most_common(1)[0][0] if keys else None
+        top = min(self.depth if depth is None else depth, len(slot.frames))
+        for d in range(top, -1, -1):
+            if (key := slot.key(d)) in self.kinds:
+                return self.kinds[key].most_common(1)[0][0]
+        return None

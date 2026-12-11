@@ -1,4 +1,5 @@
-from mini_copilot.parsing.ast import Slot, SlotModel, slot_at, slots
+from mini_copilot.models import SlotModel
+from mini_copilot.parsing.ast import Slot, slot_at, slots
 from mini_copilot.parsing.cst import Frame, parse
 from mini_copilot.parsing.cst.repair import CheckpointScanner
 
@@ -90,7 +91,7 @@ def test_slot_model_predicts_from_the_slot() -> None:
     assert model.kind(operand) == "identifier"
     assert {w for w, _ in model.suggest(operand, k=2)} == {"b", "d"}
     after_return = [w for w, _ in model.suggest(live_slot("int h(int x) { return "), k=3)]
-    assert after_return[0] == ";"  # the closing ; sits directly in return_statement too
+    assert after_return[0] == ";"
 
 
 def test_slot_model_filters_by_typed_prefix_and_backs_off() -> None:
@@ -98,12 +99,11 @@ def test_slot_model_filters_by_typed_prefix_and_backs_off() -> None:
     slot = live_slot("int h(int x) { return ")
     assert [w for w, _ in model.suggest(slot, k=1, prefix="c")] == ["c"]
     assert model.suggest(slot, k=3, prefix="zzz") == []
-    assert model.prob(slot, "a") > 0
 
 
 def test_repair_gives_real_context_at_the_cursor() -> None:
     prefix = "int main() {\n  int x = 1;\n  x = foo("
-    assert len(slot_at(parse(prefix), len(prefix)).frames) == 1  # unrepaired: only translation_unit
+    assert len(slot_at(parse(prefix), len(prefix)).frames) == 1
     slot = live_slot(prefix)
     assert not slot.in_error
     assert [f.type for f in slot.frames[-2:]] == ["call_expression", "argument_list"]

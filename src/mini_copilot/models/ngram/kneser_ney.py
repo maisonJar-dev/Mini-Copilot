@@ -1,29 +1,17 @@
-"""Interpolated Kneser-Ney n-gram model over any kind of item (letters, tokens).
-
-For a history h and next item w at order k:
-
-    P(w | h) = max(c(h w) - D_k, 0) / c(h .)  +  D_k * N(h .) / c(h .) * P(w | h minus its oldest item)
-
-c is the raw count at the top order and the continuation count (number of
-distinct items seen before h w) at every lower order: a lower order is only
-used when the longer context runs out, so it should favour items that follow
-many different contexts, not items that are merely frequent. N(h .) is the
-number of distinct items seen after h. The recursion bottoms out in a uniform
-distribution over the vocabulary, so the probabilities over it sum to 1.
-D_k = n1 / (n1 + 2 n2), from the number of order-k n-grams seen once and twice.
-"""
+"""Interpolated Kneser-Ney n-gram model over any kind of item (letters, tokens)."""
 
 from __future__ import annotations
 
 from collections.abc import Hashable, Iterable, Sequence
 from typing import Generic, TypeVar
 
-from mini_copilot.parsing.ngram.trie import Node, Trie
+from mini_copilot.models.ngram.trie import Node, Trie
 
 T = TypeVar("T", bound=Hashable)
 
 BOS = "<s>"
 EOS = "</s>"
+UNK = "<unk>"
 DEFAULT_DISCOUNT = 0.75
 
 
@@ -32,6 +20,8 @@ class KneserNey(Generic[T]):
         self.order = order
         self.trie: Trie[T | str] = Trie(order)
         self.discounts: list[float] = []
+        self._vocab: list[T | str] = []
+        self._known: set[T | str] = set()
         self._fitted = False
 
     def add(self, seq: Iterable[T], weight: int = 1) -> None:
@@ -40,29 +30,35 @@ class KneserNey(Generic[T]):
         self._fitted = False
 
     def fit(self) -> None:
-        """Compute continuation counts, per-node totals and discounts. Call after adding."""
+        """Compute continuation counts, totals and discounts. Call after adding. BOS is padding, never an outcome."""
         self.trie.count_continuations()
         ones, twos = [0] * self.order, [0] * self.order
         for depth, node in self._with_root():
-            weights = [self._weight(child, depth + 1) for child in (node.children or {}).values()]
+            weights = [self._weight(child, depth + 1) for item, child in (node.children or {}).items() if item != BOS]
             node.total = sum(weights)
             node.types = sum(w > 0 for w in weights)
-            if depth:
-                w = self._weight(node, depth)
-                ones[depth - 1] += w == 1
-                twos[depth - 1] += w == 2
+            if not weights:
+                continue
+            ones[depth] += weights.count(1)
+            twos[depth] += weights.count(2)
         self.discounts = [
             n1 / (n1 + 2 * n2) if n1 + 2 * n2 else DEFAULT_DISCOUNT for n1, n2 in zip(ones, twos, strict=True)
         ]
+        seen = [item for item in (self.trie.root.children or {}) if item != BOS]
+        self._vocab = [*seen, UNK]
+        self._known = set(self._vocab)
         self._fitted = True
 
     @property
     def vocab(self) -> list[T | str]:
-        return [item for item in (self.trie.root.children or {}) if item != BOS]
+        """Every outcome: seen items, EOS and UNK. P(. | history) sums to 1 over it."""
+        return self._vocab
 
     def prob(self, item: T | str, history: Sequence[T | str], pad: bool = True) -> float:
-        """P(item | history). pad=False reads a short history as mid-sequence, not as its start."""
-        return self._score(item, self._contexts(history, pad))
+        """P(item | history); an item never seen in training is scored as UNK.
+        pad=False reads a short history as mid-sequence, not as its start."""
+        contexts = self._contexts(history, pad)
+        return self._score(item if item in self._known else UNK, contexts)
 
     def rank(
         self, history: Sequence[T | str], k: int, candidates: Iterable[T | str] | None = None
@@ -75,13 +71,13 @@ class KneserNey(Generic[T]):
                 if node is not None:
                     pool.update(node.children or ())
             if len(pool) < k:
-                pool.update(sorted(self.vocab, key=lambda w: -self.trie.root.children[w].cont)[: 4 * k])  # type: ignore[index]
+                seen = (w for w in self.trie.root.children or {} if w != BOS)
+                pool.update(sorted(seen, key=lambda w: -self.trie.root.children[w].cont)[: 4 * k])  # type: ignore[index]
             candidates = pool
-        scored = [(w, self._score(w, contexts)) for w in candidates if w != BOS]
+        scored = [(w, self._score(w, contexts)) for w in candidates if w not in (BOS, UNK)]
         return sorted(scored, key=lambda pair: -pair[1])[:k]
 
     def _contexts(self, history: Sequence[T | str], pad: bool = True) -> list[Node[T | str] | None]:
-        """Trie nodes for the last 0, 1, ..., order-1 items of the history (BOS-padded if pad)."""
         if not self._fitted:
             raise RuntimeError("call fit() after adding sequences")
         n = self.order - 1
@@ -91,7 +87,7 @@ class KneserNey(Generic[T]):
         return [self.trie.find(h[len(h) - k :]) for k in range(len(h) + 1)]
 
     def _score(self, item: T | str, contexts: list[Node[T | str] | None]) -> float:
-        p = 1.0 / max(len(self.trie.root.children or ()), 1)
+        p = 1.0 / len(self._vocab)
         for k, node in enumerate(contexts):
             if node is None or node.total == 0:
                 continue
