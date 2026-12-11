@@ -1,22 +1,17 @@
-"""Fetch every project in config/settings.yaml at its pinned commit.
+"""Fetch every project in config/settings.yaml at its pinned commit into data/raw.
 
-Keeps only C++ source/header files under each project's `paths`, skipping
-`exclude_dirs`, and writes them to <raw_dir>/<owner>__<repo>/. Records what was
-fetched in <sources_csv>, which is committed; the code itself is not.
-
-Usage: python scripts/fetch_data.py [--config config/settings.yaml]
-"""
+Usage: python scripts/fetch_data.py [--config config/settings.yaml]"""
 
 from __future__ import annotations
 
 import argparse
-import csv
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
 from mini_copilot.config import DEFAULT_CONFIG, REPO_ROOT, DataConfig, Project, Settings, load_settings
+from mini_copilot.files import count_lines, write_csv
 
 LICENSE_NAMES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "LICENCE", "license.txt")
 
@@ -45,10 +40,6 @@ def collect_files(checkout: Path, project: Project, data: DataConfig) -> list[Pa
     if not selected:
         raise ValueError(f"{project.repo}: no C++ files matched {project.paths}")
     return sorted(selected)
-
-
-def count_lines(path: Path) -> int:
-    return path.read_text(encoding="utf-8", errors="replace").count("\n")
 
 
 def git(*args: str, cwd: Path) -> None:
@@ -108,14 +99,6 @@ def fetch_project(project: Project, settings: Settings) -> dict[str, str | int]:
         "files": len(files),
         "lines": sum(count_lines(out_dir / rel) for rel in files),
     }
-
-
-def write_csv(path: Path, rows: list[dict[str, str | int]]) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", newline="") as fh:
-        writer = csv.DictWriter(fh, fieldnames=list(rows[0]))
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def main() -> None:

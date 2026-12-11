@@ -1,15 +1,6 @@
-"""Split fetched projects into train/test BY PROJECT using the config's split_rule.
+"""Split fetched projects into train/test by whole project, using the config's split_rule.
 
-Rule `closest_line_share`: try every subset of projects as the test set (keeping
-at least one project on each side) and pick the one whose share of total lines
-is closest to `test_share`. Ties go to the subset that comes first in a
-seed-shuffled project order, so the result is deterministic.
-
-Copies <raw_dir>/<project>/ into <train_dir>/ or <test_dir>/ and writes
-<manifest_csv>, which is committed.
-
-Usage: python scripts/split_data.py [--config config/settings.yaml]
-"""
+Usage: python scripts/split_data.py [--config config/settings.yaml]"""
 
 from __future__ import annotations
 
@@ -19,14 +10,14 @@ import shutil
 from itertools import combinations
 from pathlib import Path
 
-from fetch_data import count_lines, write_csv
 from mini_copilot.config import DEFAULT_CONFIG, REPO_ROOT, Settings, load_settings
+from mini_copilot.files import count_lines, source_files, write_csv
 
 MAX_EXHAUSTIVE_PROJECTS = 20
 
 
 def measure(project_dir: Path, extensions: set[str]) -> tuple[int, int]:
-    files = [f for f in project_dir.rglob("*") if f.is_file() and f.suffix.lower() in extensions]
+    files = source_files(project_dir, extensions)
     return len(files), sum(count_lines(f) for f in files)
 
 
