@@ -43,13 +43,13 @@ def test_checkpoint_scanner_matches_a_fresh_scan_under_random_edits() -> None:
     text = b""
     for _ in range(3000):
         action = rng.random()
-        if action < 0.6:  # type the next character of the file
+        if action < 0.6:
             text = TRICKY[: len(text) + 1]
-        elif action < 0.75:  # backspace
+        elif action < 0.75:
             text = text[:-1]
-        elif action < 0.85:  # move the cursor somewhere earlier
+        elif action < 0.85:
             text = text[: rng.randrange(len(text) + 1)]
-        else:  # overwrite a byte in the middle with something tricky
+        else:
             if text:
                 i = rng.randrange(len(text))
                 text = text[:i] + rng.choice([b'"', b"'", b"(", b"}", b"/", b"*", b"\n", b"x"]) + text[i + 1 :]

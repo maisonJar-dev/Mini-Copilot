@@ -1,10 +1,4 @@
-"""Close what is still open at the cursor, so truncated code parses cleanly.
-
-A scanner walks the prefix, keeping a stack of open brackets and a count of
-open #if blocks, then turns what is left into a suffix to append after the
-cursor. ClosingScanner owns that scan; subclasses only decide where a scan
-starts from (byte 0, a saved checkpoint, or later an editor's edit events).
-"""
+"""Close what is still open at the cursor, so truncated code parses cleanly."""
 
 from __future__ import annotations
 
@@ -21,7 +15,7 @@ _ENDIF = re.compile(rb"^[ \t]*#[ \t]*endif\b")
 
 @dataclass(frozen=True, slots=True)
 class ScanState:
-    pos: int  # always the end of a finished match, so a scan can resume here
+    pos: int
     brackets: tuple[int, ...] = ()
     open_ifs: int = 0
 
@@ -30,11 +24,7 @@ START = ScanState(0)
 
 
 class ClosingScanner(ABC):
-    """Template for scanners: `suffix` runs the scan, subclasses pick the start.
-
-    Subclasses implement `_resume_from` and may set `checkpoint_every` and
-    override `_save` to keep states for later calls.
-    """
+    """Template for scanners: `suffix` runs the scan, subclasses pick the start."""
 
     checkpoint_every: int | None = None
 
@@ -46,12 +36,7 @@ class ClosingScanner(ABC):
         """Called with a resumable state every `checkpoint_every` bytes."""
 
     def suffix(self, prefix: str | bytes) -> bytes:
-        """Text that closes whatever is still open at the end of `prefix`.
-
-        Closes an unfinished comment or string, then open brackets innermost
-        first (`}` gets a `;` before it so the last statement is complete),
-        then open #if blocks.
-        """
+        """Close an open string or comment, then brackets innermost first (`;}` for braces), then #if blocks."""
         raw = to_bytes(prefix)
         state = self._resume_from(raw)
         stack, open_ifs = list(state.brackets), state.open_ifs
@@ -72,7 +57,7 @@ class ClosingScanner(ABC):
                 elif _ENDIF.match(m[0]) and open_ifs:
                     open_ifs -= 1
             if m.end() == len(raw):
-                tail = m  # may still grow as the user types: never saved
+                tail = m
             elif next_save is not None and every and m.end() >= next_save:
                 self._save(ScanState(m.end(), tuple(stack), open_ifs))
                 next_save = m.end() + every
@@ -88,12 +73,7 @@ class FreshScanner(ClosingScanner):
 
 
 class CheckpointScanner(ClosingScanner):
-    """For a prefix that changes a little at a time; keep one per open file.
-
-    Saves states every `checkpoint_every` bytes. A new prefix is compared with
-    the previous one, and the scan resumes from the last checkpoint before the
-    first changed byte instead of from byte 0.
-    """
+    """Resumes from the last checkpoint before the first changed byte. Keep one per open file."""
 
     def __init__(self, checkpoint_every: int = 4096) -> None:
         self.checkpoint_every = checkpoint_every
@@ -102,8 +82,6 @@ class CheckpointScanner(ClosingScanner):
 
     def _resume_from(self, raw: bytes) -> ScanState:
         unchanged = _common_prefix_len(self._text, raw)
-        # A checkpoint at pos relied on byte pos to end its last match, so that
-        # byte must be unchanged too: keep only pos < unchanged.
         while len(self._states) > 1 and self._states[-1].pos >= unchanged:
             self._states.pop()
         self._text = raw
@@ -114,16 +92,15 @@ class CheckpointScanner(ClosingScanner):
 
 
 def closing_suffix(prefix: str | bytes) -> bytes:
-    """One-off ClosingScanner.suffix with no memory between calls."""
     return FreshScanner().suffix(prefix)
 
 
 def _common_prefix_len(a: bytes, b: bytes) -> int:
     if b.startswith(a):
-        return len(a)  # typed at the end
+        return len(a)
     if a.startswith(b):
-        return len(b)  # deleted at the end, or cursor moved back
-    lo, hi = 0, min(len(a), len(b))  # edited in the middle: a[:lo] == b[:lo], a[:hi] != b[:hi]
+        return len(b)
+    lo, hi = 0, min(len(a), len(b))
     while hi - lo > 1:
         mid = (lo + hi) // 2
         lo, hi = (mid, hi) if a[:mid] == b[:mid] else (lo, mid)

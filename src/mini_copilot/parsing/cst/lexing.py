@@ -1,7 +1,4 @@
-"""Lexical regions of C++ text: which bytes are code, and which are comments,
-strings or preprocessor lines. Shared by macro blanking and prefix repair, so
-both agree on what counts as code.
-"""
+"""Which bytes of C++ text are code, and which are comments, strings or # lines."""
 
 from __future__ import annotations
 

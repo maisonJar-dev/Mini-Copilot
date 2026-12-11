@@ -16,12 +16,7 @@ def _macro_pattern(names: frozenset[str]) -> re.Pattern[bytes]:
 
 
 def blank_macros(source: str | bytes, names: Iterable[str]) -> bytes:
-    """Overwrite uses of the named macros (and a following `(...)`) with spaces.
-
-    Length and newlines are kept, so every byte offset and line number still
-    points at the same place in the original file. Comments, strings and #
-    lines (where the macros are defined) are left untouched.
-    """
+    """Overwrite uses of the named macros (and a following `(...)`) with spaces, keeping every byte offset."""
     raw = to_bytes(source)
     names = frozenset(names)
     if not names:

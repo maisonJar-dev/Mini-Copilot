@@ -1,14 +1,4 @@
-"""Concrete syntax tree for C++, built with tree-sitter.
-
-The CST is the source of truth for tokens: its leaves are the word tokens, and
-the named nodes + field labels above the cursor are the AST model's context.
-tree-sitter always returns a tree, even for broken or half-typed code; damage
-shows up as ERROR nodes (unparseable text) and MISSING nodes (zero-width tokens
-the parser assumed, e.g. a `)` or `;` the user has not typed yet).
-
-All positions are UTF-8 byte offsets into the parsed source. Text clean-up
-before parsing lives in macros.py (blanking) and repair.py (closing the prefix).
-"""
+"""Concrete syntax tree for C++, built with tree-sitter. Positions are UTF-8 byte offsets."""
 
 from __future__ import annotations
 
@@ -55,14 +45,7 @@ def parse(
     repair: bool = False,
     scanner: ClosingScanner | None = None,
 ) -> Tree:
-    """Parse C++ source. Both clean-up steps are optional and off by default.
-
-    macros: names to blank before parsing (see blank_macros); empty skips the step.
-    repair: treat the source as code cut off at the cursor and close what is
-    still open after it (see repair.py). The added text sits after the cursor,
-    so no token before it changes. For live typing, pass the same
-    CheckpointScanner on every keystroke; `scanner` is used only when repair is on.
-    """
+    """Parse C++ source. `macros` are blanked first; `repair` closes what is open at the end (repair.py)."""
     raw = to_bytes(source)
     if macros:
         raw = blank_macros(raw, macros)
@@ -86,11 +69,7 @@ def to_token(node: Node, field: str | None, in_error: bool) -> Token:
 
 
 def tokens(tree: Tree, *, comments: bool = False, missing: bool = False) -> Iterator[Token]:
-    """Yield leaf tokens in source order.
-
-    Comments and MISSING nodes are skipped unless asked for: comments are noise
-    for most n-gram training, and MISSING tokens have no text in the source.
-    """
+    """Leaf tokens in source order. Comments and MISSING nodes are skipped unless asked for."""
     cursor = tree.walk()
     error_depths: list[int] = []
     depth = 0

@@ -1,9 +1,4 @@
-"""Typed view of config/settings.yaml, shared by scripts/ and src/.
-
-Every model forbids unknown keys, so a typo in the YAML fails loudly instead
-of silently falling back to a default. Relative paths are resolved against the
-repo root, so scripts work from any working directory.
-"""
+"""Typed view of config/settings.yaml. Unknown keys are an error; relative paths resolve from the repo root."""
 
 from __future__ import annotations
 
@@ -13,7 +8,6 @@ from typing import Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
-# src/mini_copilot/config.py -> repo root. Valid for an editable install (pip install -e .).
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CONFIG = REPO_ROOT / "config" / "settings.yaml"
 

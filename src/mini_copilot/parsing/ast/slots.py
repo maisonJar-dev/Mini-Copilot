@@ -1,17 +1,6 @@
 """AST view of the CST: the slot each token fills.
 
-A slot is the named nodes that already exist before a token is typed, plus the
-field of the last one that the token starts. Training reads the slot of every
-token in a full file (slots); prediction reads the slot of the next token at
-the cursor in a repaired prefix (slot_at). Both build it with _slot, so the
-training key and the live key are made the same way.
-
-"Already exist" means the node starts before the token. A node that starts AT
-the token (return_statement at `return`) is opened by it and is unknown until
-it is typed, so it is dropped. Left-recursive nodes still leak: in `a + b` the
-binary_expression starts at `a`, so the slot of `+` includes it, while the live
-prefix `a` has no binary_expression yet.
-"""
+Known leak: in `a + b` the slot of `+` includes binary_expression, which the live prefix `a` does not have yet."""
 
 from __future__ import annotations
 
@@ -85,12 +74,7 @@ def _ends_missing(node: Node) -> bool:
 def slot_at(tree: Tree, cursor_byte: int) -> Slot:
     """Slot of the next token at the cursor.
 
-    The next token is the first leaf ending after the cursor, or a zero-width
-    MISSING node at it. In a repaired tree (parse(..., repair=True)) that leaf is the parser's guess
-    (MISSING) or a closer the repair appended, both of which sit in the slot
-    the user is about to fill. Whitespace before the cursor is skipped first:
-    tree-sitter puts a MISSING node right after the last token, not at the cursor.
-    """
+    Whitespace before the cursor is skipped: tree-sitter puts MISSING nodes right after the last token."""
     node = tree.root_node
     text, base = node.text or b"", node.start_byte
     while cursor_byte > base and text[cursor_byte - base - 1 : cursor_byte - base].isspace():
