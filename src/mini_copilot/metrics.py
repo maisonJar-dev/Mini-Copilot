@@ -3,17 +3,36 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from os.path import commonprefix
 
 
-def utility(suggestion: str, truth: str, typed: str = "") -> int:
-    """Equal prefix characters - characters to delete - characters still to type, all counted after `typed`."""
+def edit_distance(suggestion: str, truth: str, typed: str = "") -> int:
+    """ED_system: keystrokes left after accepting, keys deleted + keys added, counted after `typed`."""
     offered, wanted = suggestion[len(typed) :], truth[len(typed) :]
     equal = len(commonprefix([offered, wanted]))
     deleted = len(offered) - equal
     added = len(wanted) - equal
-    return equal - deleted - added
+    return deleted + added
+
+
+def help_score(suggestion: str, truth: str, typed: str = "") -> float:
+    """(Typed - ED_system) / max(Typed, ED_system), in [-1, 1]; positive means accepting saves keystrokes."""
+    by_hand, system = len(truth) - len(typed), edit_distance(suggestion, truth, typed)
+    worst = max(by_hand, system)
+    return (by_hand - system) / worst if worst else 0.0
+
+
+def accuracy(bits: float, vocab_size: int) -> float:
+    """max(0, 1 - log PRP / log|V|): 1 is certain and right, 0 is no better than a uniform guess over V."""
+    return max(0.0, 1 - bits / math.log2(vocab_size))
+
+
+def benefit(helps: Sequence[float], accuracies: Sequence[float], alpha: float = 0.6, beta: float = 0.4) -> float:
+    """1/n * sum_i (alpha * Help_i + beta * ACC_i) over the n test files; each file's scores are token means."""
+    if not helps or len(helps) != len(accuracies):
+        raise ValueError("need one help and one accuracy per file")
+    return sum(alpha * h + beta * a for h, a in zip(helps, accuracies, strict=True)) / len(helps)
 
 
 def cross_entropy(probs: Iterable[float]) -> float:

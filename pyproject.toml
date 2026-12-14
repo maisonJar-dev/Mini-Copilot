@@ -15,7 +15,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=9.0", "ruff>=0.17"]
+dev = ["pytest>=9.0", "ruff>=0.17", "matplotlib>=3.10"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
