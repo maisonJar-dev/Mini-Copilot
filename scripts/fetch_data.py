@@ -1,0 +1,123 @@
+"""Fetch every project in config/settings.yaml at its pinned commit into data/raw.
+
+Usage: python scripts/fetch_data.py [--config config/settings.yaml]"""
+
+from __future__ import annotations
+
+import argparse
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from mini_copilot.config import DEFAULT_CONFIG, REPO_ROOT, DataConfig, Project, Settings, load_settings
+from mini_copilot.files import count_lines, write_csv
+
+LICENSE_NAMES = ("LICENSE", "LICENSE.txt", "LICENSE.md", "COPYING", "LICENCE", "license.txt")
+
+
+def is_cpp(path: Path, extensions: set[str]) -> bool:
+    return path.suffix.lower() in extensions
+
+
+def collect_files(checkout: Path, project: Project, data: DataConfig) -> list[Path]:
+    """Return source files (relative to checkout) selected by the project's paths."""
+    extensions = {e.lower() for e in data.extensions}
+    excluded = {d.lower() for d in data.exclude_dirs}
+    selected: set[Path] = set()
+    for rel in project.paths:
+        target = checkout / rel
+        if target.is_file():
+            if is_cpp(target, extensions):
+                selected.add(target.relative_to(checkout))
+        elif target.is_dir():
+            for f in target.rglob("*"):
+                inner = f.relative_to(target).parts[:-1]
+                if f.is_file() and is_cpp(f, extensions) and not excluded & {p.lower() for p in inner}:
+                    selected.add(f.relative_to(checkout))
+        else:
+            raise FileNotFoundError(f"{project.repo}@{project.commit[:7]}: path '{rel}' not found")
+    if not selected:
+        raise ValueError(f"{project.repo}: no C++ files matched {project.paths}")
+    return sorted(selected)
+
+
+def git(*args: str, cwd: Path) -> None:
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+
+
+def checkout_commit(project: Project, dest: Path) -> None:
+    git("init", "-q", cwd=dest)
+    git("remote", "add", "origin", f"https://github.com/{project.repo}.git", cwd=dest)
+    git("fetch", "-q", "--depth", "1", "origin", project.commit, cwd=dest)
+    git("checkout", "-q", "FETCH_HEAD", cwd=dest)
+
+
+def find_license(checkout: Path) -> Path | None:
+    return next((checkout / n for n in LICENSE_NAMES if (checkout / n).is_file()), None)
+
+
+def license_label(license_file: Path | None) -> str:
+    if license_file is None:
+        return "UNKNOWN (check source headers)"
+    text = " ".join(license_file.read_text(encoding="utf-8", errors="replace").split()).lower()
+    if "apache license" in text:
+        return "Apache-2.0"
+    if "permission is hereby granted, free of charge" in text:
+        return "MIT"
+    if "redistribution and use in source and binary forms" in text:
+        return "BSD-3-Clause" if "neither the name" in text else "BSD-2-Clause"
+    if "provided 'as-is'" in text and "altered source versions" in text:
+        return "Zlib"
+    return f"UNRECOGNIZED ({license_file.name})"
+
+
+def fetch_project(project: Project, settings: Settings) -> dict[str, str | int]:
+    out_dir = settings.paths.raw_dir / project.name
+    with tempfile.TemporaryDirectory() as tmp:
+        checkout = Path(tmp)
+        checkout_commit(project, checkout)
+        files = collect_files(checkout, project, settings.data)
+        found = find_license(checkout)
+
+        if out_dir.exists():
+            shutil.rmtree(out_dir)
+        for rel in files:
+            (out_dir / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(checkout / rel, out_dir / rel)
+        license_file = None
+        if found is not None:
+            license_file = Path(shutil.copy2(found, out_dir / found.name))
+
+    return {
+        "project": project.name,
+        "repo": project.repo,
+        "commit": project.commit,
+        "url": f"https://github.com/{project.repo}/tree/{project.commit}",
+        "license": license_label(license_file),
+        "paths": ";".join(project.paths),
+        "files": len(files),
+        "lines": sum(count_lines(out_dir / rel) for rel in files),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
+    args = parser.parse_args()
+
+    settings = load_settings(args.config)
+    settings.paths.raw_dir.mkdir(parents=True, exist_ok=True)
+    rows: list[dict[str, str | int]] = []
+    for project in settings.data.projects:
+        row = fetch_project(project, settings)
+        print(f"  {project.repo:<34} {row['files']:>4} files {row['lines']:>7} lines")
+        rows.append(row)
+
+    write_csv(settings.paths.sources_csv, rows)
+    total = sum(int(r["lines"]) for r in rows)
+    print(f"Fetched {len(rows)} projects, {total} lines -> {settings.paths.sources_csv.relative_to(REPO_ROOT)}")
+
+
+if __name__ == "__main__":
+    main()

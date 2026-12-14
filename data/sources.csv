@@ -1,0 +1,11 @@
+project,repo,commit,url,license,paths,files,lines
+leethomason__tinyxml2,leethomason/tinyxml2,8224e427b655b83dae5e2298f1e6919523a78737,https://github.com/leethomason/tinyxml2/tree/8224e427b655b83dae5e2298f1e6919523a78737,Zlib,tinyxml2.cpp;tinyxml2.h,2,5413
+zeux__pugixml,zeux/pugixml,b6fecd916b5907edcb830b4f392f230e16d07fe1,https://github.com/zeux/pugixml/tree/b6fecd916b5907edcb830b4f392f230e16d07fe1,MIT,src,3,15461
+dropbox__json11,dropbox/json11,2df9473fb3605980db55ecddf34392a2e832ad35,https://github.com/dropbox/json11/tree/2df9473fb3605980db55ecddf34392a2e832ad35,MIT,json11.cpp;json11.hpp,2,1022
+kazuho__picojson,kazuho/picojson,111c9be5188f7350c2eac9ddaedd8cca3d7bf394,https://github.com/kazuho/picojson/tree/111c9be5188f7350c2eac9ddaedd8cca3d7bf394,BSD-2-Clause,picojson.h,1,1200
+lvandeve__lodepng,lvandeve/lodepng,7b2893e35891c0c85bee5595caafaf3c2044b409,https://github.com/lvandeve/lodepng/tree/7b2893e35891c0c85bee5595caafaf3c2044b409,Zlib,lodepng.cpp;lodepng.h,2,9461
+jarro2783__cxxopts,jarro2783/cxxopts,f81e75772c5819be02326665728536c0d96fcd70,https://github.com/jarro2783/cxxopts/tree/f81e75772c5819be02326665728536c0d96fcd70,MIT,include,1,3196
+p-ranav__argparse,p-ranav/argparse,7d093f8e1201db2dded2eee94de77665698ee9dc,https://github.com/p-ranav/argparse/tree/7d093f8e1201db2dded2eee94de77665698ee9dc,MIT,include,1,2709
+Taywee__args,Taywee/args,35414206ed9b8aa838a4a0b4c9194604c564d5ac,https://github.com/Taywee/args/tree/35414206ed9b8aa838a4a0b4c9194604c564d5ac,MIT,args.hxx,1,5391
+bshoshany__thread-pool,bshoshany/thread-pool,bd4533f1f70c2b975cbd5769a60d8eaaea1d2233,https://github.com/bshoshany/thread-pool/tree/bd4533f1f70c2b975cbd5769a60d8eaaea1d2233,MIT,include,1,2510
+OneLoneCoder__olcPixelGameEngine,OneLoneCoder/olcPixelGameEngine,257469ce0ed7342034f865c7eec6cea0c87aea75,https://github.com/OneLoneCoder/olcPixelGameEngine/tree/257469ce0ed7342034f865c7eec6cea0c87aea75,UNKNOWN (check source headers),olcPixelGameEngine.h;extensions;utilities,20,22459
